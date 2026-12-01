@@ -111,4 +111,11 @@ def control(x_hat, targets, dt, thrust, inertia, lever_arm):
         yaw_gimbal, -MAX_GIMBAL, MAX_GIMBAL
     )
 
+    # updating integral
+    if abs(pitch_gimbal) < MAX_GIMBAL:
+        pitch_pid.integral_error = pitch_integral
+
+    if abs(yaw_gimbal) < MAX_GIMBAL:
+        yaw_pid.integral_error = yaw_integral
+
     return np.array([pitch_gimbal, yaw_gimbal])
