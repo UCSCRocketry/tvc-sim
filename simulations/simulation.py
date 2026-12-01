@@ -1,3 +1,5 @@
+# libraries
+import numpy as np
 import matplotlib.pyplot as plt
 
 # define the simulation settings
@@ -5,53 +7,134 @@ dt = 0.01
 total_time = 10.0
 gravity = 9.81
 
-# define the rocket's initial state
-height = 0.0
-velocity = 0.0
+gravity_sim = np.array([0.0, 0.0, -gravity])
 
-# define a fictional upward acceleration for this classroom model
-upward_acceleration = 15.0
+# xyz position
+xyz_position = np.array([0.0, 0.0, 0.0])
+
+# 3d velocity
+velocity = np.array([0.0, 0.0, 0.0])
+
+# define the rocket's initial state
+current_height = 0.0
+target_position = np.array([5.0, 3.0, 10.0])
+mass = 1.0
+
+# define maximum upward acceleration
+max_upward_acceleration = 20.0
 
 # create lists to store results for plotting
 times = []
-heights = []
+positions = []
 velocities = []
+
+# PID Gains (ki is now active)
+kp = 0.8
+ki = 0.4
+kd = 0.8
+
+integral_error = np.zeros(3)
 
 # run the simulation one small time step at a time
 for step in range(int(total_time / dt)):
     time = step * dt
 
-    # apply the fictional upward acceleration for the first two seconds
-    # afterward, only gravity affects the rocket's motion
-    if time < 2.0:
-        acceleration = upward_acceleration - gravity
+    # calculate error in xyz
+    error = target_position - xyz_position
+
+    # Pid
+    p = kp * error
+    d = -kd * velocity
+
+    proposed_integral_error = integral_error + (error * dt)
+    i = ki * proposed_integral_error
+
+    # target thrust acceleration
+    target_acceleration = p + i + d
+    upward_acceleration = target_acceleration - gravity_sim
+    acceleration_magnitude = np.linalg.norm(upward_acceleration)
+
+    # updating integral accumulator if it hasn't reached max value
+    if acceleration_magnitude <= max_upward_acceleration:
+        integral_error = proposed_integral_error
     else:
-        acceleration = -gravity
+        # no wind up
+        pass
+
+    # thrust limits
+    if acceleration_magnitude > max_upward_acceleration:
+        upward_acceleration = (
+            upward_acceleration
+            * max_upward_acceleration
+            / acceleration_magnitude
+        )
+
+    # calculate actual acceleration, including gravity
+    acceleration = upward_acceleration + gravity_sim
 
     # update velocity based on acceleration and elapsed time
     velocity += acceleration * dt
 
-    # update height based on the new velocity
-    height += velocity * dt
+    # update position based on new velocity
+    xyz_position += velocity * dt
 
     # prevent the rocket from moving below the ground
-    if height <= 0:
-        height = 0.0
+    if xyz_position[2] <= 0:
+        xyz_position[2] = 0.0
 
         # stop downward motion after reaching the ground
-        if velocity < 0:
-            velocity = 0.0
+        if velocity[2] < 0:
+            velocity[2] = 0.0
+
+    # update current height
+    current_height = xyz_position[2]
 
     # save the current values for plotting
     times.append(time)
-    heights.append(height)
-    velocities.append(velocity)
+    positions.append(xyz_position.copy())
+    velocities.append(velocity.copy())
 
-# create a graph showing the rocket's height over time
-plt.plot(times, heights, label="rocket height")
-plt.xlabel("time (seconds)")
-plt.ylabel("height (meters)")
-plt.title("basic 1d rocket motion simulation")
-plt.grid(True)
-plt.legend()
+# convert positions to numpy array
+positions = np.array(positions)
+
+# matplotlib 3d
+fig = plt.figure()
+ax = fig.add_subplot(111, projection='3d')
+
+# plot 3d 
+ax.plot(
+    positions[:, 0],
+    positions[:, 1],
+    positions[:, 2],
+    label="rocket trajectory"
+)
+
+# starting point
+ax.scatter(0, 0, 0, color='green', label="start")
+
+# marking the target point on the graph
+ax.scatter(
+    target_position[0],
+    target_position[1],
+    target_position[2],
+    color='red',
+    marker='x',
+    s=100,
+    label="target"
+)
+
+# graph labels
+ax.set_xlabel("X (meters)")
+ax.set_ylabel("Y (meters)")
+ax.set_zlabel("Height (meters)")
+
+ax.set_title("3D Hopper Simulation")
+ax.grid(True)
+ax.legend()
+
 plt.show()
+
+# print final results
+print("Final position:", xyz_position)
+print("Target position:", target_position)
+print("Final velocity:", velocity)
